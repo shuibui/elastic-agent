@@ -5,6 +5,8 @@
 package upgrade
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -56,5 +58,5 @@ func TestChangeSymlink_RotatesOverStalePrev(t *testing.T) {
 
 	// The staging symlink must have been rotated away.
 	_, err = os.Lstat(prevPath)
-	require.True(t, os.IsNotExist(err), "stale staging symlink must be gone after rotation, got err=%v", err)
+	require.True(t, errors.Is(err, fs.ErrNotExist), "stale staging symlink must be gone after rotation, got err=%v", err)
 }
