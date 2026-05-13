@@ -1,123 +1,32 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/buildkite/pipeline-schema/main/schema.json
-# Stripped-down diagnostic pipeline: Windows unit tests only.
-# Restores full pipeline when this branch is no longer needed.
+# Diagnostic pipeline: Windows 2025 unit tests only, 10 parallel runs.
+# The intermittent GC panic (golang/go#77975) reproduces exclusively on
+# Windows 2025. parallelism:10 gives 10 independent test-binary executions
+# in parallel to maximise the chance of triggering (or not triggering) the
+# panic with GODEBUG=asyncpreemptoff=1.
 
 env:
-  IMAGE_WIN_2016: "platform-ingest-elastic-agent-windows-2016-1778605951"
-  IMAGE_WIN_2022: "platform-ingest-elastic-agent-windows-2022-1778605951"
-  IMAGE_WIN_10: "platform-ingest-elastic-agent-windows-10-pro"
-  IMAGE_WIN_11: "platform-ingest-elastic-agent-windows-11-pro"
-  IMAGE_WIN_11_ARM64: "platform-ingest-elastic-agent-windows-11-pro-arm64"
-  IMAGE_WIN_10_VERSION: "1.0.1778605951"
-  IMAGE_WIN_11_VERSION: "1.0.1778605951"
-  IMAGE_WIN_11_ARM64_VERSION: "1.0.1778605951"
+  IMAGE_WIN_2025: "platform-ingest-elastic-agent-windows-2025-1778605951"
 
 steps:
-  - group: "Unit tests"
-    key: "unit-tests"
-    steps:
-      - label: "Unit tests - Windows 2022"
-        key: "unit-tests-win2022"
-        command: .buildkite/scripts/steps/unit-tests.ps1
-        artifact_paths:
-          - "build/TEST-*.html"
-          - "build/TEST-*.xml"
-          - "build/diagnostics/*"
-          - "coverage-*.out"
-        agents:
-          provider: "gcp"
-          image: "${IMAGE_WIN_2022}"
-          machineType: "n2-standard-8"
-          disk_size: 200
-          disk_type: "pd-ssd"
-        retry:
-          automatic:
-            limit: 1
-          manual:
-            allowed: true
-
-      - label: "Unit tests - Windows 2016"
-        key: "unit-tests-win2016"
-        command: .buildkite/scripts/steps/unit-tests.ps1
-        artifact_paths:
-          - "build/TEST-*.html"
-          - "build/TEST-*.xml"
-          - "build/diagnostics/*"
-          - "coverage-*.out"
-        agents:
-          provider: "gcp"
-          image: "${IMAGE_WIN_2016}"
-          machineType: "n2-standard-8"
-          disk_size: 200
-          disk_type: "pd-ssd"
-        retry:
-          automatic:
-            limit: 1
-          manual:
-            allowed: true
-
-  - group: "Desktop Windows tests"
-    key: "extended-windows"
-    steps:
-      - label: "Unit tests - Windows 10"
-        key: "unit-tests-win10"
-        command: .buildkite/scripts/steps/unit-tests.ps1
-        artifact_paths:
-          - "build/TEST-*.html"
-          - "build/TEST-*.xml"
-          - "build/diagnostics/*"
-          - "coverage-*.out"
-        agents:
-          provider: "azure"
-          image: "${IMAGE_WIN_10}"
-          imageVersion: "${IMAGE_WIN_10_VERSION}"
-          vmSize: "Standard_D8s_v5"
-          diskSizeGb: "256"
-        retry:
-          automatic:
-            limit: 1
-          manual:
-            allowed: true
-
-      - label: "Unit tests - Windows 11"
-        key: "unit-tests-win11"
-        command: .buildkite/scripts/steps/unit-tests.ps1
-        artifact_paths:
-          - "build/TEST-*.html"
-          - "build/TEST-*.xml"
-          - "build/diagnostics/*"
-          - "coverage-*.out"
-        agents:
-          provider: "azure"
-          image: "${IMAGE_WIN_11}"
-          imageVersion: "${IMAGE_WIN_11_VERSION}"
-          vmSize: "Standard_D8s_v5"
-          diskSizeGb: "256"
-        retry:
-          automatic:
-            limit: 1
-          manual:
-            allowed: true
-
-      - label: "Unit tests - Windows 11 arm64"
-        key: "unit-tests-win11-arm64"
-        command: .buildkite/scripts/steps/unit-tests.ps1
-        artifact_paths:
-          - "build/TEST-*.html"
-          - "build/TEST-*.xml"
-          - "build/diagnostics/*"
-          - "coverage-*.out"
-        agents:
-          provider: "azure"
-          image: "${IMAGE_WIN_11_ARM64}"
-          imageVersion: "${IMAGE_WIN_11_ARM64_VERSION}"
-          vmSize: "Standard_D8ps_v6"
-          diskSizeGb: "256"
-        retry:
-          automatic:
-            limit: 1
-          manual:
-            allowed: true
+  - label: "Unit tests - Windows 2025 (diagnostic run %n)"
+    key: "unit-tests-win2025"
+    command: .buildkite/scripts/steps/unit-tests.ps1
+    parallelism: 10
+    artifact_paths:
+      - "build/TEST-*.html"
+      - "build/TEST-*.xml"
+      - "build/diagnostics/*"
+      - "coverage-*.out"
+    agents:
+      provider: "gcp"
+      image: "${IMAGE_WIN_2025}"
+      machineType: "n2-standard-8"
+      disk_size: 200
+      disk_type: "pd-ssd"
+    retry:
+      manual:
+        allowed: true
 
   - label: ":junit: Junit annotate"
     agents:
@@ -128,15 +37,7 @@ steps:
           always-annotate: true
           run-in-docker: false
     depends_on:
-      - step: "unit-tests-win2022"
-        allow_failure: true
-      - step: "unit-tests-win2016"
-        allow_failure: true
-      - step: "unit-tests-win10"
-        allow_failure: true
-      - step: "unit-tests-win11"
-        allow_failure: true
-      - step: "unit-tests-win11-arm64"
+      - step: "unit-tests-win2025"
         allow_failure: true
 
   - wait: ~
